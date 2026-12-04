@@ -1,0 +1,6 @@
+node_modules/
+dist/
+blender/__pycache__/
+blender/*.blend1
+.DS_Store
+*.log

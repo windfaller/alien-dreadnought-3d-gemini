@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>噬星級・異型恆星巨艦 — Helios-Phage Dreadnought 3D</title>
+</head>
+<body>
+  <div id="canvas-root"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen">
+    <div class="loader-ring">
+      <div class="loader-sun"></div>
+    </div>
+    <h2 id="loading-title">正在喚醒噬星級異型巨艦…</h2>
+    <p id="loading-detail">解壓縮內嵌 Blender 4.0 骨骼網格與微縮城市發光貼圖…</p>
+  </div>
+
+  <!-- Floating Restore HUD Button (when HUD is hidden with H) -->
+  <button id="btn-restore-hud" class="hud-restore hidden" type="button">顯示控制面板 (H)</button>
+
+  <!-- Top Header Bar -->
+  <header id="hud-header" class="hud-panel hud-top">
+    <div class="brand-block">
+      <div class="badge-row">
+        <span id="txt-badge" class="tech-badge">BLENDER 4.0 骨骼綁定 × THREE.JS HDR 即時輝光</span>
+        <div class="lang-bar" role="group" aria-label="Language">
+          <button class="lang-btn active" data-lang="zh-TW" type="button">繁中</button>
+          <button class="lang-btn" data-lang="en" type="button">EN</button>
+          <button class="lang-btn" data-lang="ja" type="button">日本語</button>
+          <button class="lang-btn" data-lang="ko" type="button">한국어</button>
+          <button class="lang-btn" data-lang="zh-CN" type="button">簡中</button>
+        </div>
+      </div>
+      <h1 id="txt-title">噬星級・異型恆星巨艦</h1>
+      <p id="txt-subtitle" class="subtitle">HELIOS-PHAGE STAR-EATER DREADNOUGHT · 全長 12.0 KM 往右動態戰術展台</p>
+    </div>
+
+    <div class="status-cluster">
+      <div class="status-box">
+        <span id="txt-status-label" class="status-label">當前戰術狀態</span>
+        <div class="status-value-row">
+          <span id="status-dot" class="status-dot cruise"></span>
+          <span id="txt-status-value" class="status-value">① 高速巡航飛行 (往右疾馳 →)</span>
+        </div>
+        <div class="timeline-bar">
+          <div id="timeline-fill" class="timeline-fill"></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-sound" class="util-btn" type="button">🔇 開啟星艦音效</button>
+        <button id="btn-hide-hud" class="util-btn" type="button">隱藏面板 (H)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bottom Tactical Command Dock -->
+  <section id="hud-dock" class="hud-panel hud-bottom">
+    <div class="dock-row main-controls">
+      <div class="mode-group">
+        <span id="txt-sec-modes" class="sec-label">動態演出與變形控制</span>
+        <div class="btn-row">
+          <button id="btn-mode-auto" class="tac-btn active" type="button">🎬 自動劇院循環</button>
+          <button id="btn-mode-cruise" class="tac-btn" type="button">① 巡航飛行 →</button>
+          <button id="btn-mode-unfold" class="tac-btn" type="button">② 變形／展開</button>
+          <button id="btn-mode-fire" class="tac-btn fire-cta" type="button">⚡ 巨炮射擊 →</button>
+        </div>
+      </div>
+
+      <div class="sliders-group">
+        <label class="slider-item">
+          <span class="slider-head">
+            <span id="txt-lbl-unfold">機構展開度</span>
+            <strong id="val-unfold">0%</strong>
+          </span>
+          <input id="rng-unfold" type="range" min="0" max="100" value="0" step="1" />
+        </label>
+        <label class="slider-item">
+          <span class="slider-head">
+            <span id="txt-lbl-speed">往右推進速度</span>
+            <strong id="val-speed">1.5x</strong>
+          </span>
+          <input id="rng-speed" type="range" min="0" max="30" value="15" step="1" />
+        </label>
+      </div>
+    </div>
+
+    <div class="dock-row cam-row">
+      <span id="txt-sec-cameras" class="sec-label">戰術攝影機視角</span>
+      <div class="cam-chips">
+        <button class="cam-btn active" data-cam="rightAction" type="button" id="cam-right">朝右動態主視角</button>
+        <button class="cam-btn" data-cam="refHomage" type="button" id="cam-ref">原畫致敬仰角</button>
+        <button class="cam-btn" data-cam="solarCore" type="button" id="cam-core">恆星爐心特寫</button>
+        <button class="cam-btn" data-cam="muzzle" type="button" id="cam-muzzle">裂軌巨炮膛口</button>
+        <button class="cam-btn" data-cam="stern" type="button" id="cam-stern">艦尾生化觸鬚</button>
+      </div>
+      <span id="txt-hint" class="hint-text">左鍵旋轉 · 滾輪縮放 · 右鍵平移 · Space 觸發巨炮射擊 · H 隱藏介面</span>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
