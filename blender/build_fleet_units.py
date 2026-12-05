@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
-Blender 4.0 Fleet Units Builder — Helios-Phage Armada vs. Aegis Terran Coalition
-Builds 4 clean, CSP-safe (zero embedded blob image) 3D unit meshes in battle_fleet_units.glb:
-1. SHP_Alien_Cruiser      — Eclipse-Claw Heavy Bio-Cruiser (faces +X)
-2. SHP_Alien_Fighter      — Obsidian Mantis Swarm Fighter (faces +X)
-3. SHP_Terran_Battleship  — Aegis-Titan Railgun Dreadnought (faces +X in local space; rotated in scene)
-4. SHP_Terran_Fighter     — Valkyrie Delta Interceptor (faces +X in local space)
-
-Also renders renders/05_fleet_roster.png for visual TA verification!
+Blender 4.0 High-Detail Fleet Units Builder (Cinema Overhaul)
+Builds heavily detailed hard-surface & biomechanical fleet ships in battle_fleet_units.glb:
+1. SHP_Alien_Cruiser      — High-detail Eclipse-Claw Heavy Bio-Cruiser (ribbed obsidian carapace, twin crescent wings, golden core)
+2. SHP_Alien_Fighter      — Sleek Obsidian Mantis Interceptor
+3. SHP_Terran_Battleship  — Heavily greebled Aegis-Titan Dreadnought (stepped citadel, sensor masts, 5 dual railgun turrets, radiator fins, 6 ion nozzles)
+4. SHP_Terran_Fighter     — Sleek Valkyrie Delta Interceptor
 """
 
 import os
@@ -19,9 +17,7 @@ from mathutils import Vector, Matrix, Euler
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 GLB_OUT = os.path.join(PROJECT_DIR, "public", "models", "battle_fleet_units.glb")
-RENDERS_DIR = os.path.join(PROJECT_DIR, "renders")
 os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)
-os.makedirs(RENDERS_DIR, exist_ok=True)
 
 
 def reset_scene():
@@ -29,7 +25,7 @@ def reset_scene():
     bpy.context.scene.unit_settings.system = "METRIC"
 
 
-def make_mat(name: str, color, metallic=0.8, roughness=0.3, emission=None, emi_strength=0.0):
+def make_mat(name: str, color, metallic=0.85, roughness=0.32):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -39,14 +35,11 @@ def make_mat(name: str, color, metallic=0.8, roughness=0.3, emission=None, emi_s
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
-    if emission:
-        bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = emi_strength
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return m
 
 
-def apply_box_uv(bm: bmesh.types.BMesh, scale: float = 0.8):
+def apply_box_uv(bm: bmesh.types.BMesh, scale: float = 0.85):
     uv_layer = bm.loops.layers.uv.verify()
     for f in bm.faces:
         n = f.normal
@@ -81,7 +74,7 @@ def add_box(bm, center: Vector, size: Vector, mat_idx=0, rot_euler=None, taper_x
     return verts
 
 
-def loft_sections(bm, sections, mat_idx=0, cap=True):
+def loft_sections(bm, sections, mat_idx=0, cap=True, smooth=False):
     n = len(sections[0])
     rings = [[bm.verts.new(p) for p in sec] for sec in sections]
     for i in range(len(rings) - 1):
@@ -90,6 +83,7 @@ def loft_sections(bm, sections, mat_idx=0, cap=True):
             kn = (k + 1) % n
             f = bm.faces.new([r0[k], r1[k], r1[kn], r0[kn]])
             f.material_index = mat_idx
+            f.smooth = smooth
     if cap and len(rings) >= 2:
         bm.faces.new(list(reversed(rings[0]))).material_index = mat_idx
         bm.faces.new(rings[-1]).material_index = mat_idx
@@ -109,69 +103,72 @@ def finish_obj(name: str, bm: bmesh.types.BMesh, mats: list, uv_scale=0.85):
 
 
 # ==============================================================================
-# 1. Alien Escort Heavy Bio-Cruiser (SHP_Alien_Cruiser, ~4.2m long, faces +X)
+# 1. High-Detail Alien Escort Heavy Bio-Cruiser (SHP_Alien_Cruiser)
 # ==============================================================================
 def build_alien_cruiser(M):
     bm = bmesh.new()
 
-    # Sleek obsidian predatory spine with split prow & glowing golden energy core
-    hull_secs = []
-    for x, ry, rz in [
-        (-1.65, 0.28, 0.30),
-        (-1.05, 0.48, 0.44),
-        (-0.20, 0.56, 0.48),
-        ( 0.85, 0.42, 0.34),
-        ( 1.85, 0.24, 0.18),
-        ( 2.45, 0.08, 0.07),
-    ]:
-        hull_secs.append([
-            Vector((x, -ry, -rz * 0.4)),
-            Vector((x, -ry * 0.5, -rz)),
-            Vector((x,  ry * 0.5, -rz)),
-            Vector((x,  ry, -rz * 0.4)),
-            Vector((x,  ry,  rz * 0.4)),
-            Vector((x,  ry * 0.5,  rz)),
-            Vector((x, -ry * 0.5,  rz)),
-            Vector((x, -ry,  rz * 0.4)),
-        ])
-    loft_sections(bm, hull_secs, mat_idx=0, cap=True)
+    # Split-jaw predatory obsidian hull with open central reactor void!
+    for sign_z in (-1.0, 1.0):
+        jaw_secs = []
+        for x, yi, yo, zi, zo in [
+            (-1.60, 0.24, 0.38, 0.08, 0.34),
+            (-0.75, 0.32, 0.52, 0.26, 0.54),
+            ( 0.15, 0.30, 0.48, 0.24, 0.48),
+            ( 1.15, 0.22, 0.36, 0.09, 0.32),
+            ( 2.15, 0.12, 0.20, 0.08, 0.19),
+            ( 2.75, 0.05, 0.08, 0.08, 0.11),
+        ]:
+            mz = (zi + zo) * 0.5
+            pts = [
+                Vector((x, -yi, sign_z * zi)),
+                Vector((x,  yi, sign_z * zi)),
+                Vector((x,  yo, sign_z * mz)),
+                Vector((x,  yi * 0.5, sign_z * zo)),
+                Vector((x, -yi * 0.5, sign_z * zo)),
+                Vector((x, -yo, sign_z * mz)),
+            ]
+            if sign_z < 0:
+                pts.reverse()
+            jaw_secs.append(pts)
+        loft_sections(bm, jaw_secs, mat_idx=0, cap=True)
 
-    # Central miniature golden reactor core + vertical bio-crescent scythe wings!
-    ret_core = bmesh.ops.create_icosphere(
-        bm, subdivisions=2, radius=0.30, matrix=Matrix.Translation(Vector((-0.15, 0, 0)))
-    )
-    for v in ret_core["verts"]:
-        for f in v.link_faces:
-            f.material_index = 2
-
-    # Tiered obsidian battleship armor plates & dorsal spikes along cruiser spine
-    for k in range(5):
-        px = -0.95 + k * 0.62
-        t = k / 4.0
-        add_box(bm, Vector((px, 0.0, 0.36 * (1.0 - t * 0.45))), Vector((0.50, 0.48 * (1.0 - t * 0.4), 0.12)), mat_idx=0, taper_x=0.82)
-        add_box(bm, Vector((px, 0.0, -0.36 * (1.0 - t * 0.45))), Vector((0.50, 0.48 * (1.0 - t * 0.4), 0.12)), mat_idx=0, taper_x=0.82)
-        for sy in (-1.0, 1.0):
+        # Layered obsidian dorsal carapace ribs & spikes
+        for k in range(7):
+            px = -1.10 + k * 0.52
+            t = k / 6.0
+            pz = sign_z * (0.48 * (1.0 - abs(t - 0.3) * 0.65))
+            add_box(bm, Vector((px, 0.0, pz)), Vector((0.38, 0.44 * (1.0 - t * 0.5), 0.09)), mat_idx=0, taper_x=0.8)
             add_box(
                 bm,
-                Vector((px + 0.1, sy * (0.48 - t * 0.18), 0.0)),
-                Vector((0.52, 0.22, 0.05)),
+                Vector((px - 0.05, 0.0, pz + sign_z * 0.09)),
+                Vector((0.34, 0.05, 0.16 * (1.0 - t * 0.4))),
                 mat_idx=1,
-                rot_euler=Euler((0, 0, sy * -0.32)),
-                taper_x=0.3,
+                rot_euler=Euler((0, sign_z * 0.38, 0)),
+                taper_x=0.2,
             )
 
+    # Captive golden reactor orb + golden ring in the cruiser's central void
+    ret_c = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.22, matrix=Matrix.Translation(Vector((-0.25, 0, 0))))
+    for v in ret_c["verts"]:
+        for f in v.link_faces:
+            f.material_index = 2
+            f.smooth = True
+
+    # Sweeping outer dorsal & ventral serrated bio-crescent blades
     for sign_z in (-1.0, 1.0):
         wing_secs = []
-        for i in range(13):
-            u = i / 12.0
-            wx = -0.85 + u * 2.55 - math.sin(u * math.pi) * 0.25
-            wz = sign_z * (0.32 + math.sin(u * math.pi * 0.85) * 0.92 + u * 0.35)
-            th = 0.16 * (1.0 - u * 0.78)
-            wd = 0.15 * (1.0 - u * 0.75)
+        for i in range(17):
+            u = i / 16.0
+            wx = -1.15 + (u ** 1.05) * 3.15 - math.sin(u * math.pi) * 0.32
+            wz = sign_z * (0.36 + math.sin(u * math.pi * 0.85) * 1.18 + u * 0.45)
+            taper = max(0.03, (1.0 - u * 0.86))
+            th = 0.18 * taper
+            wd = 0.16 * taper
             pts = [
                 Vector((wx - th, -wd, wz)),
-                Vector((wx + th, -wd * 0.6, wz)),
-                Vector((wx + th,  wd * 0.6, wz)),
+                Vector((wx + th, -wd * 0.5, wz)),
+                Vector((wx + th,  wd * 0.5, wz)),
                 Vector((wx - th,  wd, wz)),
             ]
             if sign_z < 0:
@@ -179,253 +176,223 @@ def build_alien_cruiser(M):
             wing_secs.append(pts)
         loft_sections(bm, wing_secs, mat_idx=1, cap=True)
 
-        # Glowing golden inner conduit blocks + outer spikes
-        for k in range(2, 10, 2):
-            u = k / 12.0
-            wx = -0.85 + u * 2.55 - math.sin(u * math.pi) * 0.25
-            wz = sign_z * (0.32 + math.sin(u * math.pi * 0.85) * 0.92 + u * 0.35)
-            add_box(bm, Vector((wx + 0.08, 0.0, wz - sign_z * 0.08)), Vector((0.14, 0.09, 0.08)), mat_idx=2)
+        for i in range(2, 14, 2):
+            u = i / 16.0
+            wx = -1.15 + (u ** 1.05) * 3.15 - math.sin(u * math.pi) * 0.32
+            wz = sign_z * (0.36 + math.sin(u * math.pi * 0.85) * 1.18 + u * 0.45)
+            taper = max(0.15, 1.0 - u * 0.75)
+            add_box(bm, Vector((wx + 0.06, 0.0, wz - sign_z * 0.06)), Vector((0.10 * taper, 0.08 * taper, 0.05)), mat_idx=2)
             add_box(
                 bm,
-                Vector((wx - 0.10, 0.0, wz + sign_z * 0.12)),
-                Vector((0.18, 0.05, 0.18)),
+                Vector((wx - 0.08, 0.0, wz + sign_z * 0.10)),
+                Vector((0.20 * taper, 0.04, 0.20 * taper)),
                 mat_idx=1,
-                rot_euler=Euler((0, sign_z * 0.4, 0)),
-                taper_x=0.2,
+                rot_euler=Euler((0, sign_z * 0.42, 0)),
+                taper_x=0.18,
             )
 
-    # Forward golden plasma lance slot
-    add_box(bm, Vector((1.25, 0.0, 0.0)), Vector((2.10, 0.14, 0.08)), mat_idx=2)
-
-    # 4 short biomechanical stern tendrils + amber thruster
-    add_box(bm, Vector((-1.70, 0.0, 0.0)), Vector((0.18, 0.34, 0.34)), mat_idx=3)
-    for k in range(4):
-        ang = (k / 4.0) * math.tau + 0.4
+    # Golden accelerator rail core + 6 sleek biomechanical stern tendrils
+    add_box(bm, Vector((1.25, 0.0, 0.0)), Vector((2.20, 0.12, 0.06)), mat_idx=2)
+    add_box(bm, Vector((-1.65, 0.0, 0.0)), Vector((0.14, 0.28, 0.24)), mat_idx=3)
+    for k in range(6):
+        ang = (k / 6.0) * math.tau + 0.25
         t_secs = []
-        for s in range(9):
-            u = s / 8.0
-            tx = -1.60 - u * 0.95
-            tr = 0.24 * (1.0 - u * 0.4) + math.sin(u * 4.0 + k) * 0.06
-            rad = 0.045 * (1.0 - u * 0.75) + 0.008
+        for s in range(11):
+            u = s / 10.0
+            tx = -1.58 - u * 1.15
+            tr = 0.24 * (1.0 - u * 0.45) + math.sin(u * 4.5 + k) * 0.06
+            rad = (0.042 * (1.0 - u * 0.80) + 0.006) * (1.15 if s % 2 else 0.88)
             t_secs.append([
                 Vector((tx, math.cos(ang) * tr + math.cos(a) * rad, math.sin(ang) * tr + math.sin(a) * rad))
                 for a in [j * math.tau / 6 for j in range(6)]
             ])
-        loft_sections(bm, t_secs, mat_idx=1, cap=True)
+        loft_sections(bm, t_secs, mat_idx=1, cap=True, smooth=True)
 
     return finish_obj(
         "SHP_Alien_Cruiser",
         bm,
         [M["alien_hull"], M["alien_claw"], M["alien_gold_glow"], M["alien_thruster"]],
-        uv_scale=0.9,
+        uv_scale=0.95,
     )
 
 
 # ==============================================================================
-# 2. Alien Obsidian Mantis Swarm Fighter (SHP_Alien_Fighter, ~0.9m, faces +X)
+# 2. Alien Obsidian Mantis Swarm Fighter (SHP_Alien_Fighter)
 # ==============================================================================
 def build_alien_fighter(M):
     bm = bmesh.new()
-    # Central bio-pod
-    add_box(bm, Vector((0.0, 0.0, 0.0)), Vector((0.58, 0.22, 0.18)), mat_idx=0, taper_x=0.45)
-    # Glowing golden eye/core
-    add_box(bm, Vector((0.16, 0.0, 0.0)), Vector((0.24, 0.12, 0.10)), mat_idx=1)
-    # Forward-swept twin scythe mandibles
+    add_box(bm, Vector((0.0, 0.0, 0.0)), Vector((0.62, 0.20, 0.15)), mat_idx=0, taper_x=0.4)
+    add_box(bm, Vector((0.18, 0.0, 0.0)), Vector((0.20, 0.10, 0.08)), mat_idx=1)
     for sy in (-1.0, 1.0):
         add_box(
             bm,
-            Vector((0.12, sy * 0.28, 0.0)),
-            Vector((0.72, 0.16, 0.045)),
+            Vector((0.14, sy * 0.28, 0.0)),
+            Vector((0.76, 0.14, 0.035)),
             mat_idx=0,
-            rot_euler=Euler((0.18 * sy, 0.0, sy * -0.36)),
-            taper_x=0.18,
+            rot_euler=Euler((0.16 * sy, 0.0, sy * -0.38)),
+            taper_x=0.15,
         )
-        add_box(
-            bm,
-            Vector((-0.10, sy * 0.18, 0.08)),
-            Vector((0.36, 0.04, 0.16)),
-            mat_idx=0,
-            rot_euler=Euler((sy * -0.35, 0.25, 0.0)),
-            taper_x=0.25,
-        )
-    # Stern amber thruster glow
-    add_box(bm, Vector((-0.30, 0.0, 0.0)), Vector((0.08, 0.12, 0.10)), mat_idx=2)
+    add_box(bm, Vector((-0.32, 0.0, 0.0)), Vector((0.06, 0.10, 0.08)), mat_idx=2)
     return finish_obj("SHP_Alien_Fighter", bm, [M["alien_claw"], M["alien_gold_glow"], M["alien_thruster"]])
 
 
 # ==============================================================================
-# 3. Terran Coalition Aegis-Titan Battleship (SHP_Terran_Battleship, ~5.6m, faces +X)
+# 3. High-Detail Greebled Terran Aegis-Titan Dreadnought (SHP_Terran_Battleship)
 # ==============================================================================
 def build_terran_battleship(M):
     bm = bmesh.new()
 
-    # Angular titanium-white & slate armored dreadnought hull
+    # Main beveled heavy battleship spine (-2.80m to +3.20m = 6.0m base length)
     hull_secs = []
     for x, ry, rz in [
-        (-2.55, 0.56, 0.44),
-        (-1.80, 0.72, 0.54),
-        (-0.40, 0.78, 0.56),
-        ( 1.15, 0.62, 0.44),
-        ( 2.35, 0.38, 0.28),
-        ( 2.95, 0.16, 0.14),
+        (-2.80, 0.62, 0.46),
+        (-2.10, 0.82, 0.58),
+        (-0.50, 0.88, 0.62),
+        ( 1.20, 0.70, 0.48),
+        ( 2.50, 0.42, 0.30),
+        ( 3.20, 0.18, 0.15),
     ]:
         hull_secs.append([
-            Vector((x, -ry * 0.75, -rz)),
-            Vector((x,  ry * 0.75, -rz)),
-            Vector((x,  ry,        -rz * 0.25)),
-            Vector((x,  ry,         rz * 0.25)),
-            Vector((x,  ry * 0.72,  rz)),
-            Vector((x, -ry * 0.72,  rz)),
-            Vector((x, -ry,         rz * 0.25)),
-            Vector((x, -ry,        -rz * 0.25)),
+            Vector((x, -ry * 0.70, -rz)),
+            Vector((x,  ry * 0.70, -rz)),
+            Vector((x,  ry,        -rz * 0.30)),
+            Vector((x,  ry,         rz * 0.30)),
+            Vector((x,  ry * 0.68,  rz)),
+            Vector((x, -ry * 0.68,  rz)),
+            Vector((x, -ry,         rz * 0.30)),
+            Vector((x, -ry,        -rz * 0.30)),
         ])
     loft_sections(bm, hull_secs, mat_idx=0, cap=True)
 
-    # Twin forward armored hammerhead/railgun prongs (iconic Terran UNSC/Legend-style prow!)
+    # Twin Heavy Axial MAC Railgun Prongs with armored rib collars & recessed glowing accelerator channel!
     for sy in (-1.0, 1.0):
-        add_box(bm, Vector((1.85, sy * 0.34, 0.0)), Vector((2.30, 0.28, 0.34)), mat_idx=0, taper_x=0.58)
-        # Cobalt-blue railgun accelerator strip along flank!
-        add_box(bm, Vector((1.75, sy * 0.49, 0.0)), Vector((1.95, 0.04, 0.08)), mat_idx=2)
-        # Heavy broadside armor sponsons / hangar bays
-        add_box(bm, Vector((-0.45, sy * 0.92, -0.05)), Vector((2.15, 0.34, 0.36)), mat_idx=1, taper_x=0.78)
-        add_box(bm, Vector((-0.45, sy * 1.10, -0.05)), Vector((1.45, 0.05, 0.12)), mat_idx=2)
+        add_box(bm, Vector((1.95, sy * 0.38, 0.08)), Vector((2.65, 0.28, 0.24)), mat_idx=0, taper_x=0.55)
+        add_box(bm, Vector((1.95, sy * 0.38, -0.14)), Vector((2.50, 0.24, 0.16)), mat_idx=1, taper_x=0.55)
+        # Glowing recessed cobalt MAC accelerator rail
+        add_box(bm, Vector((1.90, sy * 0.51, 0.0)), Vector((2.20, 0.03, 0.05)), mat_idx=2)
+        # 8 structural armor rib collars along forward prongs (crisp greeble silhouette!)
+        for r_i in range(8):
+            rx = 0.85 + r_i * 0.28
+            sc = 1.0 - r_i * 0.05
+            add_box(bm, Vector((rx, sy * 0.38, 0.0)), Vector((0.09, 0.32 * sc, 0.44 * sc)), mat_idx=1)
 
-    # Stepped Command Bridge Citadel Tower
-    add_box(bm, Vector((-0.85, 0.0, 0.66)), Vector((1.35, 0.52, 0.32)), mat_idx=1, taper_x=0.82)
-    add_box(bm, Vector((-0.95, 0.0, 0.92)), Vector((0.78, 0.68, 0.24)), mat_idx=0, taper_x=0.85)
-    # Glowing cobalt-cyan bridge windows!
-    add_box(bm, Vector((-0.55, 0.0, 0.94)), Vector((0.08, 0.56, 0.09)), mat_idx=2)
+        # Heavy Broadside Sponsons, Hangar Bays & Ribbed Radiator Vanes
+        add_box(bm, Vector((-0.55, sy * 0.98, -0.04)), Vector((2.45, 0.36, 0.40)), mat_idx=1, taper_x=0.78)
+        add_box(bm, Vector((-0.55, sy * 0.92, 0.18)), Vector((1.85, 0.28, 0.12)), mat_idx=0, taper_x=0.82)
+        # Recessed hangar bay glow strip
+        add_box(bm, Vector((-0.55, sy * 1.15, -0.04)), Vector((1.25, 0.03, 0.08)), mat_idx=2)
+        # 10 vertical broadside armor ribs (eliminates blocky flat look!)
+        for g_i in range(10):
+            gx = -1.55 + g_i * 0.22
+            add_box(bm, Vector((gx, sy * 1.12, -0.04)), Vector((0.06, 0.12, 0.36)), mat_idx=0)
+        # Swept ventral/dorsal stabilizer wings
+        add_box(
+            bm,
+            Vector((-1.75, sy * 1.05, -0.35)),
+            Vector((1.10, 0.55, 0.06)),
+            mat_idx=1,
+            rot_euler=Euler((sy * -0.35, 0.0, sy * -0.25)),
+            taper_x=0.45,
+        )
 
-    # Dorsal & Ventral Dual-Barrel Heavy Railgun Turrets
-    for tx, tz in [(0.45, 0.56), (1.35, 0.45), (0.65, -0.52)]:
-        sign_z = 1.0 if tz > 0 else -1.0
-        add_box(bm, Vector((tx, 0.0, tz)), Vector((0.42, 0.36, 0.18)), mat_idx=1, taper_x=0.75)
-        for by in (-0.09, 0.09):
-            add_box(bm, Vector((tx + 0.36, by, tz + sign_z * 0.03)), Vector((0.52, 0.045, 0.045)), mat_idx=2)
+    # Multi-Tiered Imperial/UNSC Command Citadel & Sensor Masts
+    add_box(bm, Vector((-0.75, 0.0, 0.68)), Vector((1.85, 0.68, 0.26)), mat_idx=1, taper_x=0.78)
+    add_box(bm, Vector((-0.95, 0.0, 0.90)), Vector((1.20, 0.52, 0.24)), mat_idx=0, taper_x=0.80)
+    add_box(bm, Vector((-1.08, 0.0, 1.12)), Vector((0.68, 0.84, 0.22)), mat_idx=1, taper_x=0.85)
+    # Fine glowing cyan command bridge slit
+    add_box(bm, Vector((-0.73, 0.0, 1.13)), Vector((0.05, 0.68, 0.05)), mat_idx=2)
+    # Tall twin sensor/radar masts
+    for sy in (-0.26, 0.26):
+        add_box(bm, Vector((-1.18, sy, 1.42)), Vector((0.06, 0.04, 0.48)), mat_idx=1, taper_z=0.3)
+        add_box(bm, Vector((-1.18, sy, 1.52)), Vector((0.24, 0.03, 0.03)), mat_idx=0)
 
-    # Quad Stern Cobalt-Blue Ion Engine Thrusters
-    for sy in (-0.36, 0.36):
-        for sz in (-0.22, 0.22):
-            add_box(bm, Vector((-2.62, sy, sz)), Vector((0.24, 0.26, 0.22)), mat_idx=1)
-            add_box(bm, Vector((-2.75, sy, sz)), Vector((0.08, 0.20, 0.16)), mat_idx=2)
+    # Ventral keel spine + sensor dome
+    add_box(bm, Vector((-0.40, 0.0, -0.68)), Vector((2.60, 0.36, 0.24)), mat_idx=1, taper_x=0.7)
+
+    # 5 Dual-Barrel Heavy Railgun Turret Batteries (3 dorsal stepped, 2 ventral)
+    for tx, tz in [(0.15, 0.62), (0.85, 0.56), (1.55, 0.48), (0.35, -0.58), (1.15, -0.50)]:
+        sz = 1.0 if tz > 0 else -1.0
+        add_box(bm, Vector((tx, 0.0, tz)), Vector((0.38, 0.34, 0.15)), mat_idx=0, taper_x=0.75)
+        add_box(bm, Vector((tx - 0.04, 0.0, tz + sz * 0.08)), Vector((0.26, 0.24, 0.10)), mat_idx=1)
+        for by in (-0.08, 0.08):
+            add_box(bm, Vector((tx + 0.32, by, tz + sz * 0.04)), Vector((0.48, 0.035, 0.035)), mat_idx=1)
+            add_box(bm, Vector((tx + 0.52, by, tz + sz * 0.04)), Vector((0.10, 0.025, 0.025)), mat_idx=2)
+
+    # 6 Cylindrical Multi-Ring Stern Cobalt Ion Thruster Nozzles!
+    nozzle_pts = [(-0.44, 0.22), (0.0, 0.24), (0.44, 0.22), (-0.44, -0.20), (0.0, -0.22), (0.44, -0.20)]
+    for ny, nz in nozzle_pts:
+        n_secs = []
+        for nx, nr in [(-2.72, 0.16), (-2.96, 0.19), (-3.12, 0.15)]:
+            n_secs.append([
+                Vector((nx, ny + math.cos(a) * nr, nz + math.sin(a) * nr))
+                for a in [j * math.tau / 10 for j in range(10)]
+            ])
+        loft_sections(bm, n_secs, mat_idx=1, cap=False)
+        ret_n = bmesh.ops.create_icosphere(
+            bm,
+            subdivisions=1,
+            radius=0.13,
+            matrix=Matrix.Translation(Vector((-2.98, ny, nz))) @ Matrix.Scale(0.3, 4, Vector((1, 0, 0))),
+        )
+        for v in ret_n["verts"]:
+            for f in v.link_faces:
+                f.material_index = 2
 
     return finish_obj(
         "SHP_Terran_Battleship",
         bm,
         [M["terran_hull"], M["terran_slate"], M["terran_cyan_glow"]],
-        uv_scale=0.8,
+        uv_scale=0.95,
     )
 
 
 # ==============================================================================
-# 4. Terran Valkyrie Delta Interceptor (SHP_Terran_Fighter, ~0.95m, faces +X)
+# 4. Terran Valkyrie Delta Interceptor (SHP_Terran_Fighter)
 # ==============================================================================
 def build_terran_fighter(M):
     bm = bmesh.new()
-    # Sleek needle fuselage
-    add_box(bm, Vector((0.05, 0.0, 0.0)), Vector((0.88, 0.16, 0.13)), mat_idx=0, taper_x=0.22)
-    # Glowing cyan cockpit canopy
-    add_box(bm, Vector((0.16, 0.0, 0.075)), Vector((0.28, 0.09, 0.06)), mat_idx=2, taper_x=0.5)
-    # Swept delta wings
+    add_box(bm, Vector((0.05, 0.0, 0.0)), Vector((0.92, 0.14, 0.11)), mat_idx=0, taper_x=0.18)
+    add_box(bm, Vector((0.16, 0.0, 0.065)), Vector((0.26, 0.08, 0.05)), mat_idx=2, taper_x=0.5)
     for sy in (-1.0, 1.0):
         add_box(
             bm,
-            Vector((-0.08, sy * 0.28, -0.01)),
-            Vector((0.46, 0.44, 0.035)),
+            Vector((-0.08, sy * 0.26, -0.01)),
+            Vector((0.48, 0.42, 0.03)),
             mat_idx=0,
-            rot_euler=Euler((0.0, 0.0, sy * 0.38)),
-            taper_x=0.35,
+            rot_euler=Euler((0.0, 0.0, sy * 0.40)),
+            taper_x=0.32,
         )
-        # Canted twin tail fins
         add_box(
             bm,
-            Vector((-0.28, sy * 0.12, 0.11)),
-            Vector((0.24, 0.03, 0.18)),
+            Vector((-0.28, sy * 0.11, 0.10)),
+            Vector((0.24, 0.025, 0.17)),
             mat_idx=1,
             rot_euler=Euler((sy * 0.28, -0.22, 0.0)),
-            taper_x=0.4,
+            taper_x=0.38,
         )
-    # Twin cobalt afterburners
-    add_box(bm, Vector((-0.41, 0.0, 0.0)), Vector((0.06, 0.13, 0.08)), mat_idx=2)
+    add_box(bm, Vector((-0.42, 0.0, 0.0)), Vector((0.06, 0.11, 0.07)), mat_idx=2)
     return finish_obj("SHP_Terran_Fighter", bm, [M["terran_hull"], M["terran_slate"], M["terran_cyan_glow"]])
-
-
-def render_roster_preview(objs):
-    """Arrange copies briefly to render renders/05_fleet_roster.png then restore origins!"""
-    offsets = [
-        Vector((-4.2, 0.0, 1.4)),
-        Vector((-4.2, 0.0, -1.5)),
-        Vector(( 3.4, 0.0, 1.4)),
-        Vector(( 3.4, 0.0, -1.5)),
-    ]
-    scales = [1.0, 2.4, 0.85, 2.4]
-    rots = [0.0, 0.0, math.pi, math.pi]
-
-    for o, off, sc, rz in zip(objs, offsets, scales, rots):
-        o.location = off
-        o.scale = (sc, sc, sc)
-        o.rotation_euler = (0.0, 0.0, rz)
-
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 24
-    scene.cycles.use_denoising = False
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 640
-
-    world = bpy.data.worlds.new("WLD_Roster")
-    scene.world = world
-    world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
-    if bg:
-        bg.inputs["Color"].default_value = (0.012, 0.016, 0.030, 1.0)
-
-    sun = bpy.data.lights.new("LGT_Key", type="SUN")
-    sun.energy = 4.2
-    sun_o = bpy.data.objects.new("LGT_Key", sun)
-    sun_o.rotation_euler = Euler((math.radians(52), math.radians(-18), math.radians(24)))
-    bpy.context.collection.objects.link(sun_o)
-
-    rim = bpy.data.lights.new("LGT_Rim", type="SUN")
-    rim.color = (0.55, 0.78, 1.0)
-    rim.energy = 2.6
-    rim_o = bpy.data.objects.new("LGT_Rim", rim)
-    rim_o.rotation_euler = Euler((math.radians(48), math.radians(32), math.radians(-140)))
-    bpy.context.collection.objects.link(rim_o)
-
-    cam_d = bpy.data.cameras.new("CAM_Roster")
-    cam_d.lens = 42
-    cam_o = bpy.data.objects.new("CAM_Roster", cam_d)
-    cam_o.location = Vector((-0.3, -14.2, 2.8))
-    direction = (Vector((-0.3, 0.0, 0.0)) - cam_o.location).normalized()
-    cam_o.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-    bpy.context.collection.objects.link(cam_o)
-    scene.camera = cam_o
-
-    scene.render.filepath = os.path.join(RENDERS_DIR, "05_fleet_roster.png")
-    bpy.ops.render.render(write_still=True)
 
 
 def main():
     reset_scene()
     M = {
-        "alien_hull": make_mat("MAT_Dreadnought_ObsidianHull", (0.06, 0.075, 0.11), 0.86, 0.34, (1.0, 0.72, 0.22), 0.25),
-        "alien_claw": make_mat("MAT_Dreadnought_ClawCarapace", (0.07, 0.08, 0.12), 0.88, 0.30),
-        "alien_gold_glow": make_mat("MAT_Dreadnought_GoldCoreGlow", (1.0, 0.75, 0.22), 0.4, 0.2, (1.0, 0.72, 0.18), 5.5),
-        "alien_thruster": make_mat("MAT_Dreadnought_PlasmaThruster", (1.0, 0.42, 0.08), 0.1, 0.2, (1.0, 0.42, 0.08), 6.5),
-        "terran_hull": make_mat("MAT_Terran_TitaniumHull", (0.76, 0.81, 0.88), 0.68, 0.32),
-        "terran_slate": make_mat("MAT_Terran_ArmorSlate", (0.20, 0.26, 0.36), 0.78, 0.38),
-        "terran_cyan_glow": make_mat("MAT_Terran_CobaltGlow", (0.35, 0.85, 1.0), 0.2, 0.15, (0.28, 0.82, 1.0), 6.5),
+        "alien_hull": make_mat("MAT_Dreadnought_ObsidianHull", (0.06, 0.075, 0.11), 0.88, 0.32),
+        "alien_claw": make_mat("MAT_Dreadnought_ClawCarapace", (0.07, 0.08, 0.12), 0.90, 0.28),
+        "alien_gold_glow": make_mat("MAT_Dreadnought_GoldCoreGlow", (1.0, 0.75, 0.22), 0.4, 0.2),
+        "alien_thruster": make_mat("MAT_Dreadnought_PlasmaThruster", (1.0, 0.42, 0.08), 0.1, 0.2),
+        "terran_hull": make_mat("MAT_Terran_TitaniumHull", (0.76, 0.81, 0.88), 0.72, 0.30),
+        "terran_slate": make_mat("MAT_Terran_ArmorSlate", (0.20, 0.26, 0.36), 0.82, 0.34),
+        "terran_cyan_glow": make_mat("MAT_Terran_CobaltGlow", (0.35, 0.85, 1.0), 0.2, 0.15),
     }
 
-    u1 = build_alien_cruiser(M)
-    u2 = build_alien_fighter(M)
-    u3 = build_terran_battleship(M)
-    u4 = build_terran_fighter(M)
-    units = [u1, u2, u3, u4]
+    units = [
+        build_alien_cruiser(M),
+        build_alien_fighter(M),
+        build_terran_battleship(M),
+        build_terran_fighter(M),
+    ]
 
-    # Export clean origin-centered GLB first!
     for o in bpy.data.objects:
         o.select_set(o in units)
 
@@ -441,10 +408,8 @@ def main():
         export_cameras=False,
         export_lights=False,
     )
-    print(f"[Fleet Units GLB] Saved -> {GLB_OUT} ({os.path.getsize(GLB_OUT)/1024:.1f} KB)")
-
-    if "--render" in os.sys.argv:
-        render_roster_preview(units)
+    total_polys = sum(len(u.data.polygons) for u in units)
+    print(f"[High-Detail Fleet GLB] Saved -> {GLB_OUT} ({os.path.getsize(GLB_OUT)/1024:.1f} KB, {total_polys} polys)")
 
 
 if __name__ == "__main__":
