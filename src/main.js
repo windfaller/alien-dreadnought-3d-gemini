@@ -1,11 +1,11 @@
 /**
- * Main Three.js Application — Helios-Phage Alien Star-Eater Dreadnought (噬星級・異型恆星巨艦)
+ * Main Three.js Application — Helios-Phage Armada vs. Aegis Coalition (兩軍大戰・滅星劇場)
  *
- * Hardened for 100% CSP-safe rendering across Sandboxed Artifact Previews, <agent-embed>,
- * file:// offline HTML, and Vite dev servers:
- * - Synchronous pure-JS fflate gunzipSync (Zero DecompressionStream / Response / fetch / blob:!)
- * - Synchronous CanvasTexture PBR & Micro-City Window Materials (Zero async Image / blob:!)
- * - Safe viewport dimensions + ResizeObserver (Zero 0x0 NaN aspect or incomplete framebuffers!)
+ * Combines:
+ * - Blender 4.0 Rigged Flagship (helios_phage_dreadnought.glb)
+ * - Blender 4.0 Fleet Units (battle_fleet_units.glb: Alien Bio-Cruisers, Terran Aegis Battleships & 72 Fighters)
+ * - Prime Planet "Aethelgard" GLSL Tectonic Magma Meltdown & 3D Planetary Shatter Detonation
+ * - 100% CSP-safe synchronous fflate gunzipSync + CanvasTexture PBR materials
  */
 
 import './style.css';
@@ -21,6 +21,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import dreadnoughtMeta from './dreadnought_metadata.json';
 import { createDreadnoughtMaterialLibrary } from './materials.js';
 import { createCosmicVFXSystem } from './vfxSystem.js';
+import { createBattleTheatre, PLANET_CENTER, PLANET_RADIUS } from './battleTheatre.js';
 import { createSciFiSoundEngine } from './soundEngine.js';
 import { I18N } from './i18n.js';
 
@@ -42,9 +43,26 @@ function getSafeViewport() {
 
 const scene = new THREE.Scene();
 const initVp = getSafeViewport();
-const camera = new THREE.PerspectiveCamera(42, initVp.width / initVp.height, 0.15, 450);
+const camera = new THREE.PerspectiveCamera(42, initVp.width / initVp.height, 0.15, 750);
 
+// 7 Cinematic Tactical Camera Presets (Default: Wide Two-Faction Battle Panorama!)
 const CAMERA_PRESETS = {
+  battlePanorama: {
+    pos: new THREE.Vector3(16.5, 5.2, 36.5),
+    target: new THREE.Vector3(19.2, 0.0, -0.8),
+  },
+  planetBuster: {
+    pos: new THREE.Vector3(24.5, 4.6, 22.8),
+    target: new THREE.Vector3(36.8, 0.0, -1.4),
+  },
+  dogfight: {
+    pos: new THREE.Vector3(13.8, 2.5, 12.8),
+    target: new THREE.Vector3(15.2, 0.1, -0.2),
+  },
+  terranFleet: {
+    pos: new THREE.Vector3(16.8, 2.6, 9.6),
+    target: new THREE.Vector3(25.2, 0.4, 0.0),
+  },
   rightAction: {
     pos: new THREE.Vector3(1.8, 1.35, 13.8),
     target: new THREE.Vector3(2.35, 0.0, 0.0),
@@ -57,17 +75,9 @@ const CAMERA_PRESETS = {
     pos: new THREE.Vector3(0.4, 0.85, 5.6),
     target: new THREE.Vector3(0.0, 0.0, 0.0),
   },
-  muzzle: {
-    pos: new THREE.Vector3(8.8, 1.1, 4.9),
-    target: new THREE.Vector3(4.8, 0.0, 0.0),
-  },
-  stern: {
-    pos: new THREE.Vector3(-7.8, 1.4, 5.8),
-    target: new THREE.Vector3(-2.6, 0.0, 0.0),
-  },
 };
 
-camera.position.copy(CAMERA_PRESETS.rightAction.pos);
+camera.position.copy(CAMERA_PRESETS.battlePanorama.pos);
 
 let renderer = null;
 let composer = null;
@@ -102,11 +112,11 @@ try {
 }
 
 const controls = new OrbitControls(camera, renderer ? renderer.domElement : rootEl);
-controls.target.copy(CAMERA_PRESETS.rightAction.target);
+controls.target.copy(CAMERA_PRESETS.battlePanorama.target);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 3.2;
-controls.maxDistance = 42.0;
+controls.maxDistance = 110.0;
 controls.update();
 
 function handleViewportResize() {
@@ -130,40 +140,54 @@ if (typeof ResizeObserver !== 'undefined' && rootEl) {
 // ---------------------------------------------------------------------------
 // 2. Cosmic Lighting Rig
 // ---------------------------------------------------------------------------
-const ambientLight = new THREE.HemisphereLight(0x6b90ff, 0x291528, 0.65);
+const ambientLight = new THREE.HemisphereLight(0x6b90ff, 0x291528, 0.72);
 scene.add(ambientLight);
 
-const solarPointLight = new THREE.PointLight(0xffb84d, 15.0, 26.0, 1.55);
+const solarPointLight = new THREE.PointLight(0xffb84d, 15.0, 28.0, 1.5);
 solarPointLight.position.set(0, 0, 0);
 scene.add(solarPointLight);
 
-const muzzlePointLight = new THREE.PointLight(0xffe6a3, 0.0, 35.0, 1.4);
+const muzzlePointLight = new THREE.PointLight(0xffe6a3, 0.0, 42.0, 1.35);
 muzzlePointLight.position.set(6.9, 0, 0);
 scene.add(muzzlePointLight);
 
-const cosmicRimDir = new THREE.DirectionalLight(0x7cb6ff, 2.8);
+const cosmicRimDir = new THREE.DirectionalLight(0x7cb6ff, 2.6);
 cosmicRimDir.position.set(-6.0, 9.5, -7.5);
 scene.add(cosmicRimDir);
 
-const warmKeyDir = new THREE.DirectionalLight(0xffdca8, 1.45);
-warmKeyDir.position.set(5.5, 3.5, 10.0);
+const warmKeyDir = new THREE.DirectionalLight(0xffdca8, 1.55);
+warmKeyDir.position.set(-8.5, 4.5, 14.0);
 scene.add(warmKeyDir);
 
 // ---------------------------------------------------------------------------
-// 3. Materials, Cosmic VFX & Procedural Sci-Fi Sound Subsystems
+// 3. Materials, Cosmic VFX, Battle Theatre & Procedural Sci-Fi Sound
 // ---------------------------------------------------------------------------
 const matLib = createDreadnoughtMaterialLibrary();
-const vfxSys = createCosmicVFXSystem(scene, dreadnoughtMeta);
 const soundSys = createSciFiSoundEngine();
+const vfxSys = createCosmicVFXSystem(scene, dreadnoughtMeta);
+const battleTheatre = createBattleTheatre(scene, matLib, soundSys);
 
 // ---------------------------------------------------------------------------
-// 4. Synchronous Zero-Blob GLB Decompression & Bone Binding
+// 4. Synchronous Zero-Blob GLB Decompression (Flagship + Fleet Units)
 // ---------------------------------------------------------------------------
 let shipRoot = null;
 const boneMap = {};
 const gltfLoader = new GLTFLoader();
 
-function onShipLoaded(gltf) {
+function decodeEmbeddedGzipBase64(elementId) {
+  const el = document.getElementById(elementId);
+  if (!el || !el.textContent || el.textContent.trim().length <= 64) return null;
+  const b64 = el.textContent.trim();
+  const binStr = atob(b64);
+  const compressed = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    compressed[i] = binStr.charCodeAt(i);
+  }
+  const rawBytes = gunzipSync(compressed);
+  return rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength);
+}
+
+function onFlagshipLoaded(gltf) {
   shipRoot = gltf.scene;
   matLib.applyToScene(shipRoot);
 
@@ -183,47 +207,51 @@ function onShipLoaded(gltf) {
   });
 }
 
+function onFleetUnitsLoaded(gltf) {
+  battleTheatre.bindFleetTemplates(gltf.scene);
+}
+
 function onShipError(err) {
   console.error('GLB Parse/Load Error:', err);
   loadingDetail.textContent = `模型解析錯誤: ${err?.message || err}`;
 }
 
-function loadDreadnoughtModel() {
-  const embeddedEl = document.getElementById('embedded-glb-gzip-b64');
-  if (embeddedEl && embeddedEl.textContent && embeddedEl.textContent.trim().length > 128) {
-    try {
-      const b64 = embeddedEl.textContent.trim();
-      const binStr = atob(b64);
-      const compressed = new Uint8Array(binStr.length);
-      for (let i = 0; i < binStr.length; i++) {
-        compressed[i] = binStr.charCodeAt(i);
-      }
-      // 100% Synchronous pure-JS gunzip (no Response, no DecompressionStream, no CSP issues!)
-      const rawBytes = gunzipSync(compressed);
-      const exactBuffer = rawBytes.buffer.slice(
-        rawBytes.byteOffset,
-        rawBytes.byteOffset + rawBytes.byteLength
-      );
-      gltfLoader.parse(exactBuffer, '', onShipLoaded, onShipError);
-      return;
-    } catch (e) {
-      onShipError(e);
-      return;
+function initAllModels() {
+  // 1. Flagship GLB
+  try {
+    const flagBuf = decodeEmbeddedGzipBase64('embedded-glb-gzip-b64');
+    if (flagBuf) {
+      gltfLoader.parse(flagBuf, '', onFlagshipLoaded, onShipError);
+    } else {
+      gltfLoader.load('./models/helios_phage_dreadnought.glb', onFlagshipLoaded, undefined, onShipError);
     }
+  } catch (e) {
+    onShipError(e);
   }
 
-  gltfLoader.load('./models/helios_phage_dreadnought.glb', onShipLoaded, undefined, onShipError);
+  // 2. Rival Fleet Units GLB (Bio-Cruisers, Terran Battleships & 72 Fighters)
+  try {
+    const fleetBuf = decodeEmbeddedGzipBase64('embedded-fleet-glb-gzip-b64');
+    if (fleetBuf) {
+      gltfLoader.parse(fleetBuf, '', onFleetUnitsLoaded, (e) => console.warn('Fleet GLB err:', e));
+    } else {
+      gltfLoader.load('./models/battle_fleet_units.glb', onFleetUnitsLoaded, undefined, (e) => console.warn('Fleet GLB err:', e));
+    }
+  } catch (e) {
+    console.warn('Fleet decode err:', e);
+  }
 }
 
-loadDreadnoughtModel();
+initAllModels();
 
 // ---------------------------------------------------------------------------
-// 5. Rightward Animation State Machine (Auto Cinema Loop + Manual Triggers)
+// 5. 4-Act Fleet War & Planet-Buster State Machine
 // ---------------------------------------------------------------------------
 const appState = {
   lang: 'zh-TW',
-  mode: 'auto',
-  autoClock: 0.0,
+  theatreMode: true,     // true = Two-Faction War & Planet Buster; false = Solo Flagship Inspect
+  mode: 'auto',          // 'auto' | 'cruise' | 'unfold' | 'fire' | 'manual'
+  autoClock: 0.0,        // 18.0s 4-Act Space-Opera cycle!
   unfoldRatio: 0.0,
   targetUnfold: 0.0,
   flightSpeed: 1.5,
@@ -233,6 +261,9 @@ const appState = {
   chargeRatio: 0.0,
   beamPower: 0.0,
   recoilOffset: 0.0,
+  planetFracture: 0.0,
+  planetShattered: false,
+  shatterTimer: 0.0,
   hudHidden: false,
 };
 
@@ -241,10 +272,17 @@ function smoothstep(a, b, x) {
   return t * t * (3.0 - 2.0 * t);
 }
 
-function triggerSuperCannonFire() {
+function resetPlanetIntact() {
+  appState.planetFracture = 0.0;
+  appState.planetShattered = false;
+  appState.shatterTimer = 0.0;
+}
+
+function triggerPlanetBusterSequence() {
+  resetPlanetIntact();
   appState.firingActive = true;
   appState.fireTimer = 0.0;
-  soundSys.playChargeUp(1.0);
+  soundSys.playChargeUp(1.02);
   setTimeout(() => {
     if (appState.firingActive) {
       soundSys.playCannonBlast();
@@ -275,11 +313,14 @@ const dom = {
   valSpeed: document.getElementById('val-speed'),
   rngSpeed: document.getElementById('rng-speed'),
   secCameras: document.getElementById('txt-sec-cameras'),
+  camBattle: document.getElementById('cam-battle'),
+  camPlanet: document.getElementById('cam-planet'),
+  camDogfight: document.getElementById('cam-dogfight'),
+  camTerran: document.getElementById('cam-terran'),
   camRight: document.getElementById('cam-right'),
   camRef: document.getElementById('cam-ref'),
   camCore: document.getElementById('cam-core'),
-  camMuzzle: document.getElementById('cam-muzzle'),
-  camStern: document.getElementById('cam-stern'),
+  btnTheatre: document.getElementById('btn-theatre-toggle'),
   btnSound: document.getElementById('btn-sound'),
   btnHideHud: document.getElementById('btn-hide-hud'),
   btnRestoreHud: document.getElementById('btn-restore-hud'),
@@ -303,11 +344,14 @@ function applyLanguage(lang) {
   dom.lblUnfold.textContent = t.lblUnfoldSlider;
   dom.lblSpeed.textContent = t.lblSpeedSlider;
   dom.secCameras.textContent = t.secCameras;
+  dom.camBattle.textContent = t.camBattle;
+  dom.camPlanet.textContent = t.camPlanet;
+  dom.camDogfight.textContent = t.camDogfight;
+  dom.camTerran.textContent = t.camTerran;
   dom.camRight.textContent = t.camRightAction;
   dom.camRef.textContent = t.camRefHomage;
   dom.camCore.textContent = t.camSolarCore;
-  dom.camMuzzle.textContent = t.camMuzzle;
-  dom.camStern.textContent = t.camStern;
+  dom.btnTheatre.textContent = appState.theatreMode ? t.btnTheatreOn : t.btnTheatreOff;
   dom.btnSound.textContent = soundSys.isEnabled() ? t.btnSoundOn : t.btnSoundOff;
   dom.btnHideHud.textContent = t.btnHideHud;
   dom.btnRestoreHud.textContent = t.btnShowHud;
@@ -333,6 +377,7 @@ dom.btnAuto.addEventListener('click', () => {
   appState.mode = 'auto';
   appState.autoClock = 0.0;
   appState.firingActive = false;
+  resetPlanetIntact();
   setActiveModeButton('btn-mode-auto');
 });
 
@@ -341,6 +386,7 @@ dom.btnCruise.addEventListener('click', () => {
   appState.mode = 'cruise';
   appState.targetUnfold = 0.0;
   appState.firingActive = false;
+  resetPlanetIntact();
   setActiveModeButton('btn-mode-cruise');
 });
 
@@ -349,6 +395,7 @@ dom.btnUnfold.addEventListener('click', () => {
   appState.mode = 'unfold';
   appState.targetUnfold = 1.0;
   appState.firingActive = false;
+  resetPlanetIntact();
   setActiveModeButton('btn-mode-unfold');
 });
 
@@ -357,7 +404,7 @@ dom.btnFire.addEventListener('click', () => {
   appState.mode = 'fire';
   appState.targetUnfold = 1.0;
   setActiveModeButton('btn-mode-fire');
-  triggerSuperCannonFire();
+  triggerPlanetBusterSequence();
 });
 
 dom.rngUnfold.addEventListener('input', (e) => {
@@ -379,7 +426,7 @@ function flyToPreset(key) {
   if (!p) return;
   camAnim = {
     t0: performance.now(),
-    dur: 1050,
+    dur: 1100,
     fromPos: camera.position.clone(),
     toPos: p.pos.clone(),
     fromTgt: controls.target.clone(),
@@ -392,6 +439,15 @@ function flyToPreset(key) {
 
 document.querySelectorAll('.cam-btn').forEach((btn) => {
   btn.addEventListener('click', () => flyToPreset(btn.dataset.cam));
+});
+
+dom.btnTheatre.addEventListener('click', () => {
+  appState.theatreMode = !appState.theatreMode;
+  battleTheatre.setVisible(appState.theatreMode);
+  const t = I18N[appState.lang];
+  dom.btnTheatre.textContent = appState.theatreMode ? t.btnTheatreOn : t.btnTheatreOff;
+  dom.btnTheatre.classList.toggle('active', appState.theatreMode);
+  flyToPreset(appState.theatreMode ? 'battlePanorama' : 'rightAction');
 });
 
 dom.btnSound.addEventListener('click', () => {
@@ -424,12 +480,12 @@ try {
   const qLang = new URLSearchParams(window.location.search).get('lang');
   if (qLang && I18N[qLang]) initialLang = qLang;
 } catch (_) {
-  // Ignore URL access errors in restricted sandbox iframes
+  // Ignore URL access errors in restricted sandboxes
 }
 applyLanguage(initialLang);
 
 // ---------------------------------------------------------------------------
-// 7. Real-Time 60fps Skeletal Bone & VFX Animation Loop
+// 7. Real-Time 60fps 4-Act Fleet Battle, Planet-Buster & Skeletal Loop
 // ---------------------------------------------------------------------------
 const tempQuat = new THREE.Quaternion();
 const tempAxis = new THREE.Vector3();
@@ -461,52 +517,76 @@ function animate(now) {
     if (u >= 1.0) camAnim = null;
   }
 
-  const AUTO_PERIOD = 13.5;
+  // 18.0-Second 4-Act Space-Opera Cycle!
+  const AUTO_PERIOD = 18.0;
   let statusKey = 'stateCruise';
   let dotClass = 'status-dot';
   let progressPct = 0;
 
   if (appState.mode === 'auto') {
-    appState.autoClock = (appState.autoClock + dt) % AUTO_PERIOD;
+    const nextClock = appState.autoClock + dt;
+    if (nextClock >= AUTO_PERIOD) {
+      // Seamless reset to Act I with restored Planet Aethelgard!
+      appState.autoClock = nextClock % AUTO_PERIOD;
+      resetPlanetIntact();
+      prevAutoTrigger = false;
+    } else {
+      appState.autoClock = nextClock;
+    }
     const t = appState.autoClock;
     progressPct = (t / AUTO_PERIOD) * 100.0;
 
-    if (t < 3.6) {
+    if (t < 4.8) {
+      // Act I: Two-Faction Fleet Clash & 72-Fighter Dogfight!
       appState.targetUnfold = 0.0;
-      appState.flightSpeed = appState.userSpeed * 1.35;
+      appState.flightSpeed = appState.userSpeed * 1.25;
       statusKey = 'stateCruise';
-      prevAutoTrigger = false;
-    } else if (t < 6.4) {
-      if (t < 3.75 && appState.unfoldRatio < 0.1) soundSys.playTransformClank(true);
-      appState.targetUnfold = smoothstep(3.6, 5.9, t);
+    } else if (t < 7.8) {
+      // Act II: Helios-Phage Dreadnought Unfolds & Locks Planet Aethelgard!
+      if (t < 4.95 && appState.unfoldRatio < 0.1) soundSys.playTransformClank(true);
+      appState.targetUnfold = smoothstep(4.8, 7.2, t);
       appState.flightSpeed = appState.userSpeed * 0.85;
       statusKey = 'stateUnfold';
       dotClass = 'status-dot unfold';
-    } else if (t < 10.9) {
+    } else if (t < 15.6) {
+      // Act III & Act IV: Stellar Super-Cannon -> Magma Meltdown -> PLANETARY SHATTER!
       appState.targetUnfold = 1.0;
       appState.flightSpeed = appState.userSpeed * 0.55;
       if (!prevAutoTrigger) {
         prevAutoTrigger = true;
-        triggerSuperCannonFire();
+        triggerPlanetBusterSequence();
       }
-      statusKey = appState.beamPower > 0.05 ? 'stateFire' : 'stateCharge';
-      dotClass = 'status-dot fire';
+      if (appState.planetShattered) {
+        statusKey = 'stateShatter';
+        dotClass = 'status-dot shatter';
+      } else {
+        statusKey = appState.beamPower > 0.05 ? 'stateFire' : 'stateCharge';
+        dotClass = 'status-dot fire';
+      }
     } else {
-      if (t < 11.05 && appState.unfoldRatio > 0.9) soundSys.playTransformClank(false);
-      appState.targetUnfold = 1.0 - smoothstep(10.9, 13.1, t);
-      appState.flightSpeed = appState.userSpeed * 1.15;
-      statusKey = 'stateCruise';
+      // Hydraulic fold-in before next cycle
+      if (t < 15.75 && appState.unfoldRatio > 0.9) soundSys.playTransformClank(false);
+      appState.targetUnfold = 1.0 - smoothstep(15.6, 17.7, t);
+      appState.flightSpeed = appState.userSpeed * 1.1;
+      statusKey = appState.planetShattered ? 'stateShatter' : 'stateCruise';
+      dotClass = appState.planetShattered ? 'status-dot shatter' : 'status-dot';
     }
   } else {
     appState.flightSpeed = appState.userSpeed;
-    progressPct = appState.firingActive ? Math.min(100, (appState.fireTimer / 3.8) * 100) : appState.unfoldRatio * 100;
-    if (appState.firingActive) {
+    if (appState.planetShattered) {
+      progressPct = 100;
+      statusKey = 'stateShatter';
+      dotClass = 'status-dot shatter';
+    } else if (appState.firingActive) {
+      progressPct = Math.min(100, (appState.fireTimer / 4.3) * 100);
       statusKey = appState.beamPower > 0.05 ? 'stateFire' : 'stateCharge';
       dotClass = 'status-dot fire';
     } else if (appState.targetUnfold > 0.45) {
+      progressPct = appState.unfoldRatio * 100;
       statusKey = 'stateUnfold';
       dotClass = 'status-dot unfold';
     } else {
+      progressPct = appState.unfoldRatio * 100;
       statusKey = 'stateCruise';
     }
   }
@@ -517,7 +597,10 @@ function animate(now) {
   }
   dom.valUnfold.textContent = `${Math.round(appState.unfoldRatio * 100)}%`;
 
+  // Advance Super-Cannon Beam + Planetary Crust Meltdown + Shatter Detonation!
   let beamElapsed = 0.0;
+  let beamHitIntensity = 0.0;
+
   if (appState.firingActive) {
     appState.fireTimer += dt;
     const ft = appState.fireTimer;
@@ -526,17 +609,30 @@ function animate(now) {
       appState.chargeRatio = smoothstep(0.0, 1.02, ft);
       appState.beamPower = 0.0;
       appState.recoilOffset = 0.0;
-    } else if (ft < 3.35) {
+    } else if (ft < 4.35) {
       beamElapsed = ft - 1.02;
-      appState.chargeRatio = 1.0 - smoothstep(2.7, 3.35, ft);
-      const rampIn = smoothstep(1.02, 1.14, ft);
-      const rampOut = 1.0 - smoothstep(2.85, 3.35, ft);
+      appState.chargeRatio = 1.0 - smoothstep(3.6, 4.35, ft);
+      const rampIn = smoothstep(1.02, 1.15, ft);
+      const rampOut = 1.0 - smoothstep(3.85, 4.35, ft);
       appState.beamPower = rampIn * rampOut;
 
       if (ft < 1.20) {
         appState.recoilOffset = smoothstep(1.02, 1.18, ft);
       } else {
-        appState.recoilOffset = 1.0 - smoothstep(1.20, 2.95, ft);
+        appState.recoilOffset = 1.0 - smoothstep(1.20, 3.20, ft);
+      }
+
+      if (appState.theatreMode) {
+        if (ft < 3.55) {
+          // Beam bores into Planet Aethelgard, spreading magma fractures 0 -> 1!
+          beamHitIntensity = appState.beamPower;
+          appState.planetFracture = smoothstep(1.08, 3.52, ft);
+        } else if (!appState.planetShattered) {
+          // CRITICAL CORE MASS REACHED -> PLANET SHATTERS!
+          appState.planetShattered = true;
+          appState.shatterTimer = 0.0;
+          soundSys.playPlanetShatterBoom();
+        }
       }
     } else {
       appState.firingActive = false;
@@ -550,11 +646,16 @@ function animate(now) {
     appState.recoilOffset *= Math.max(0, 1 - dt * 5);
   }
 
+  if (appState.planetShattered) {
+    appState.shatterTimer += dt;
+  }
+
   const tDict = I18N[appState.lang];
   dom.statusValue.textContent = tDict[statusKey];
   dom.statusDot.className = dotClass;
   dom.timelineFill.style.width = `${progressPct.toFixed(1)}%`;
 
+  // Drive Blender 4.0 Flagship Armature Bones
   const uf = appState.unfoldRatio;
   const rec = appState.recoilOffset;
 
@@ -626,21 +727,29 @@ function animate(now) {
     }
   }
 
-  const energySurge = Math.max(appState.chargeRatio * 0.7, appState.beamPower);
+  // Dynamic Lighting, Bloom Surge & Planetary Shatter Camera Shake!
+  const shatterFlash = appState.planetShattered ? Math.max(0.0, 1.0 - appState.shatterTimer * 0.9) : 0.0;
+  const energySurge = Math.max(appState.chargeRatio * 0.7, appState.beamPower, shatterFlash);
   solarPointLight.intensity = 14.0 + energySurge * 14.0;
   muzzlePointLight.intensity = appState.beamPower * 18.0 + appState.chargeRatio * 6.0;
   if (bloomPass) {
-    bloomPass.strength = 0.24 + appState.chargeRatio * 0.06 + appState.beamPower * 0.14;
+    bloomPass.strength = 0.24 + appState.chargeRatio * 0.06 + appState.beamPower * 0.14 + shatterFlash * 0.18;
   }
 
   matLib.materials.goldCoreGlow.emissiveIntensity = 1.65 + uf * 0.55 + energySurge * 2.4;
   matLib.materials.solarCore.emissiveIntensity = 2.35 + energySurge * 3.2;
 
-  if (appState.beamPower > 0.15 && !camAnim) {
-    const shake = appState.beamPower * 0.035;
-    camera.position.x += (Math.random() - 0.5) * shake;
-    camera.position.y += (Math.random() - 0.5) * shake;
+  const shakeAmt = appState.beamPower * 0.032 + shatterFlash * 0.14;
+  if (shakeAmt > 0.005 && !camAnim) {
+    camera.position.x += (Math.random() - 0.5) * shakeAmt;
+    camera.position.y += (Math.random() - 0.5) * shakeAmt;
   }
+
+  // Clamp beam length right onto Planet Aethelgard's crust while intact; punch through once shattered!
+  const muzzleX = 6.85 - appState.recoilOffset * 0.58;
+  const beamLen = appState.theatreMode && !appState.planetShattered
+    ? Math.max(10.0, PLANET_CENTER.x - PLANET_RADIUS * 0.92 - muzzleX)
+    : 90.0;
 
   vfxSys.update(dt, elapsed, {
     flightSpeed: appState.flightSpeed,
@@ -648,6 +757,14 @@ function animate(now) {
     beamPower: appState.beamPower,
     beamElapsed,
     recoilOffset: appState.recoilOffset,
+    beamLength: beamLen,
+  });
+
+  battleTheatre.update(dt, elapsed, {
+    beamHitIntensity,
+    planetFracture: appState.planetFracture,
+    planetShattered: appState.planetShattered,
+    shatterElapsed: appState.shatterTimer,
   });
 
   controls.update();

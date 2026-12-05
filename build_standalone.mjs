@@ -1,9 +1,9 @@
 /**
  * Builds a 100% self-contained single-file HTML showcase (Zero external CDNs, CSP-safe!)
  * Bundling:
- * - Vite IIFE bundle (Three.js + fflate gunzipSync + CanvasTexture PBR + VFX + Sound + i18n)
+ * - Vite IIFE bundle (Three.js + fflate gunzipSync + Dual-Fleet PBR + Battle Theatre + Planet Buster)
  * - Inline CSS
- * - Gzip + Base64 embedded Blender 4.0 Rigged Dreadnought GLB
+ * - Gzip + Base64 embedded Flagship GLB AND Fleet Units GLB
  */
 
 import fs from 'node:fs';
@@ -50,9 +50,13 @@ async function main() {
 
   const safeJs = jsCode.replace(/<\/script>/gi, '<\\/script>');
 
-  const glbRaw = fs.readFileSync(path.join(ROOT, 'public', 'models', 'helios_phage_dreadnought.glb'));
-  const glbGz = zlib.gzipSync(glbRaw, { level: 9 });
-  const glbB64 = glbGz.toString('base64');
+  const flagRaw = fs.readFileSync(path.join(ROOT, 'public', 'models', 'helios_phage_dreadnought.glb'));
+  const flagGz = zlib.gzipSync(flagRaw, { level: 9 });
+  const flagB64 = flagGz.toString('base64');
+
+  const fleetRaw = fs.readFileSync(path.join(ROOT, 'public', 'models', 'battle_fleet_units.glb'));
+  const fleetGz = zlib.gzipSync(fleetRaw, { level: 9 });
+  const fleetB64 = fleetGz.toString('base64');
 
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const bodyMatch = indexHtml.match(/<body>([\s\S]*?)<script type="module"/i);
@@ -66,12 +70,13 @@ async function main() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>噬星級・異型恆星巨艦 — Helios-Phage Dreadnought 3D</title>
+  <title>噬星異型帝國 vs 星環聯邦・滅星大戰 — Helios-Phage 3D</title>
   <style>${cssCode}</style>
 </head>
 <body>
 ${bodyContent}
-<script id="embedded-glb-gzip-b64" type="text/plain">${glbB64}</script>
+<script id="embedded-glb-gzip-b64" type="text/plain">${flagB64}</script>
+<script id="embedded-fleet-glb-gzip-b64" type="text/plain">${fleetB64}</script>
 <script>${safeJs}</script>
 </body>
 </html>
@@ -81,7 +86,7 @@ ${bodyContent}
   fs.writeFileSync(WORKSPACE_HTML, finalHtml, 'utf8');
 
   const totalMb = (Buffer.byteLength(finalHtml, 'utf8') / (1024 * 1024)).toFixed(2);
-  console.log(`[Standalone Build] Success! ${totalMb} MB total (JS ${(safeJs.length / 1024).toFixed(0)} KB, Gzipped GLB ${(glbGz.length / 1024).toFixed(0)} KB)`);
+  console.log(`[Standalone Build] Success! ${totalMb} MB total (JS ${(safeJs.length / 1024).toFixed(0)} KB, Flagship Gz ${(flagGz.length / 1024).toFixed(0)} KB, Fleet Gz ${(fleetGz.length / 1024).toFixed(0)} KB)`);
   console.log(`  -> Output: ${WORKSPACE_HTML}`);
 }
 

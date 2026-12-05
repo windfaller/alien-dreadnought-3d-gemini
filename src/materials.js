@@ -1,7 +1,9 @@
 /**
  * 100% Synchronous CSP-Safe Procedural PBR & Micro-City Emissive Texture Engine
  * Generates crisp 512x512 CanvasTextures directly in memory (Zero blob: / network / Image loads!)
- * for the Helios-Phage Alien Star-Eater Dreadnought.
+ * Covers BOTH Factions:
+ * 1. Helios-Phage Alien Armada (Obsidian-Gunmetal + Molten-Gold Micro-City Windows)
+ * 2. Aegis Terran Coalition Fleet (Titanium-White & Navy-Slate Armor + Cobalt-Cyan Windows)
  */
 
 import * as THREE from 'three';
@@ -49,7 +51,6 @@ function buildHullTextures() {
   const emiC = makeCanvas(S);
   const eCtx = emiC.getContext('2d');
 
-  // Base dark obsidian-gunmetal
   aCtx.fillStyle = '#111520';
   aCtx.fillRect(0, 0, S, S);
   bCtx.fillStyle = '#888888';
@@ -74,7 +75,6 @@ function buildHullTextures() {
     rCtx.fillStyle = `rgb(${rghVal},${rghVal},${rghVal})`;
     rCtx.fillRect(0, y, S, y2 - y);
 
-    // Horizontal beveled seam
     bCtx.fillStyle = '#262626';
     bCtx.fillRect(0, y, S, 2);
     bCtx.fillStyle = '#b6b6b6';
@@ -85,7 +85,6 @@ function buildHullTextures() {
       const segW = 36 + Math.floor(rand() * 88);
       const x2 = Math.min(S, x + segW);
 
-      // Vertical/diagonal armor seam
       aCtx.strokeStyle = '#080a10';
       aCtx.lineWidth = 1.5;
       aCtx.beginPath();
@@ -100,7 +99,6 @@ function buildHullTextures() {
       bCtx.lineTo(x + (rand() - 0.5) * 14, y2);
       bCtx.stroke();
 
-      // Subtle bronze-gold armor trim inlay
       if (rand() < 0.25) {
         aCtx.fillStyle = '#b48434';
         aCtx.fillRect(x + 3, y + 2, Math.max(4, segW - 8), 1.5);
@@ -108,7 +106,6 @@ function buildHullTextures() {
         rCtx.fillRect(x + 3, y + 2, Math.max(4, segW - 8), 1.5);
       }
 
-      // Thousands of razor-sharp warm-gold micro-city deck pinprick windows (12km scale!)
       if (bandH >= 24 && rand() < 0.80) {
         const rows = 2 + Math.floor(rand() * 4);
         for (let rIdx = 0; rIdx < rows; rIdx++) {
@@ -138,7 +135,6 @@ function buildHullTextures() {
     y = y2;
   }
 
-  // Biomechanical longitudinal ribbed conduits
   [96, 256, 416].forEach((ry) => {
     aCtx.fillStyle = '#0c0e15';
     aCtx.fillRect(0, ry - 5, S, 10);
@@ -160,6 +156,69 @@ function buildHullTextures() {
     map: toTiledTexture(albC, true),
     bumpMap: toTiledTexture(bumpC, false),
     roughnessMap: toTiledTexture(rghC, false),
+    emissiveMap: toTiledTexture(emiC, true),
+  };
+}
+
+function buildTerranTextures() {
+  const S = 512;
+  const rand = mulberry32(40409);
+
+  const albC = makeCanvas(S);
+  const aCtx = albC.getContext('2d');
+  const bumpC = makeCanvas(S);
+  const bCtx = bumpC.getContext('2d');
+  const emiC = makeCanvas(S);
+  const eCtx = emiC.getContext('2d');
+
+  aCtx.fillStyle = '#9aa8bc';
+  aCtx.fillRect(0, 0, S, S);
+  bCtx.fillStyle = '#888888';
+  bCtx.fillRect(0, 0, S, S);
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, S, S);
+
+  for (let y = 0; y < S; y += 32) {
+    const shade = Math.floor(rand() * 28) - 12;
+    const r = Math.min(225, Math.max(120, 162 + shade));
+    const g = Math.min(232, Math.max(132, 174 + shade));
+    const b = Math.min(242, Math.max(148, 192 + shade));
+    aCtx.fillStyle = `rgb(${r},${g},${b})`;
+    aCtx.fillRect(0, y, S, 32);
+
+    bCtx.fillStyle = '#383838';
+    bCtx.fillRect(0, y, S, 2);
+
+    for (let x = 0; x < S; x += 64) {
+      aCtx.strokeStyle = '#4e5d73';
+      aCtx.lineWidth = 1.5;
+      aCtx.strokeRect(x + 1, y + 1, 62, 30);
+      bCtx.strokeStyle = '#404040';
+      bCtx.strokeRect(x + 1, y + 1, 62, 30);
+
+      // Navy-blue tactical hull stripe
+      if (rand() < 0.22) {
+        aCtx.fillStyle = '#2d466b';
+        aCtx.fillRect(x + 4, y + 4, 56, 5);
+      }
+
+      // Crisp cool-cyan & ice-white battleship deck windows!
+      if (rand() < 0.72) {
+        for (let wy = y + 12; wy < y + 26; wy += 5) {
+          for (let wx = x + 8; wx < x + 56; wx += 4 + Math.floor(rand() * 4)) {
+            if (rand() < 0.65) {
+              eCtx.fillStyle = rand() < 0.8 ? '#6ce0ff' : '#e8f8ff';
+              eCtx.fillRect(wx, wy, 2, 1);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    map: toTiledTexture(albC, true),
+    bumpMap: toTiledTexture(bumpC, false),
     emissiveMap: toTiledTexture(emiC, true),
   };
 }
@@ -241,6 +300,7 @@ export function createDreadnoughtMaterialLibrary() {
   const hullT = buildHullTextures();
   const clawT = buildClawTextures();
   const sunT = buildSolarTexture();
+  const terranT = buildTerranTextures();
 
   const materials = {
     obsidianHull: new THREE.MeshStandardMaterial({
@@ -301,6 +361,36 @@ export function createDreadnoughtMaterialLibrary() {
       emissive: new THREE.Color(0xff6b1a),
       emissiveIntensity: 2.3,
     }),
+    terranHull: new THREE.MeshStandardMaterial({
+      name: 'MAT_Terran_TitaniumHull',
+      map: terranT.map,
+      bumpMap: terranT.bumpMap,
+      bumpScale: 0.035,
+      metalness: 0.68,
+      roughness: 0.34,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: terranT.emissiveMap,
+      emissiveIntensity: 1.55,
+    }),
+    terranSlate: new THREE.MeshStandardMaterial({
+      name: 'MAT_Terran_ArmorSlate',
+      color: new THREE.Color(0x2a384f),
+      bumpMap: terranT.bumpMap,
+      bumpScale: 0.03,
+      metalness: 0.78,
+      roughness: 0.38,
+      emissive: new THREE.Color(0x3a90c8),
+      emissiveMap: terranT.emissiveMap,
+      emissiveIntensity: 0.9,
+    }),
+    terranCobaltGlow: new THREE.MeshStandardMaterial({
+      name: 'MAT_Terran_CobaltGlow',
+      color: new THREE.Color(0x88ebff),
+      metalness: 0.2,
+      roughness: 0.15,
+      emissive: new THREE.Color(0x38c8ff),
+      emissiveIntensity: 2.35,
+    }),
   };
 
   function applyToScene(gltfScene) {
@@ -315,6 +405,9 @@ export function createDreadnoughtMaterialLibrary() {
         if (m.name.includes('GoldCoreGlow')) return materials.goldCoreGlow;
         if (m.name.includes('SolarCore')) return materials.solarCore;
         if (m.name.includes('PlasmaThruster')) return materials.plasmaThruster;
+        if (m.name.includes('TitaniumHull')) return materials.terranHull;
+        if (m.name.includes('ArmorSlate')) return materials.terranSlate;
+        if (m.name.includes('CobaltGlow')) return materials.terranCobaltGlow;
         return materials.obsidianHull;
       };
       if (Array.isArray(obj.material)) {

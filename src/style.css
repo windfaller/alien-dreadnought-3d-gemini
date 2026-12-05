@@ -269,6 +269,11 @@ body.hud-hidden .hud-bottom {
   box-shadow: 0 0 14px #ff5722;
 }
 
+.status-dot.shatter {
+  background: #ff2a6d;
+  box-shadow: 0 0 16px #ff2a6d;
+}
+
 .status-value {
   font-size: 0.82rem;
   font-weight: 700;
@@ -293,6 +298,11 @@ body.hud-hidden .hud-bottom {
 .top-actions {
   display: flex;
   flex-direction: column;
+  gap: 5px;
+}
+
+.top-sub-row {
+  display: flex;
   gap: 5px;
 }
 

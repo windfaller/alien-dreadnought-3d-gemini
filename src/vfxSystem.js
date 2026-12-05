@@ -9,7 +9,7 @@ export function createCosmicVFXSystem(scene, meta) {
   // ---------------------------------------------------------------------------
   // 1. Deep Cosmic Nebula Dome (Matches reference image's crimson/amber/teal nebula!)
   // ---------------------------------------------------------------------------
-  const nebulaGeo = new THREE.SphereGeometry(220, 48, 32);
+  const nebulaGeo = new THREE.SphereGeometry(380, 48, 32);
   const nebulaMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -345,11 +345,11 @@ export function createCosmicVFXSystem(scene, meta) {
   const BEAM_LEN = 90.0;
   const coreBeamGeo = new THREE.CylinderGeometry(0.24, 0.18, BEAM_LEN, 24, 1, true);
   coreBeamGeo.rotateZ(-Math.PI * 0.5);
-  coreBeamGeo.translate(6.85 + BEAM_LEN * 0.5, 0, 0);
+  coreBeamGeo.translate(BEAM_LEN * 0.5, 0, 0);
 
   const outerBeamGeo = new THREE.CylinderGeometry(0.72, 0.44, BEAM_LEN, 28, 1, true);
   outerBeamGeo.rotateZ(-Math.PI * 0.5);
-  outerBeamGeo.translate(6.85 + BEAM_LEN * 0.5, 0, 0);
+  outerBeamGeo.translate(BEAM_LEN * 0.5, 0, 0);
 
   const beamShaderMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -524,11 +524,13 @@ export function createCosmicVFXSystem(scene, meta) {
     }
 
     // 5. Rightward Stellar Hyper-Beam + Concentric Shockwave Rings + Arc Lightning!
+    const targetBeamLen = vfxState.beamLength || BEAM_LEN;
+    const lenScale = targetBeamLen / BEAM_LEN;
     if (beamPower > 0.01) {
       coreBeamMesh.visible = true;
       outerBeamMesh.visible = true;
-      coreBeamMesh.position.x = -recoilOffset * 0.58;
-      outerBeamMesh.position.x = -recoilOffset * 0.58;
+      coreBeamMesh.position.x = muzzleX;
+      outerBeamMesh.position.x = muzzleX;
 
       beamShaderMat.uniforms.uTime.value = elapsed;
       beamShaderMat.uniforms.uPower.value = beamPower;
@@ -536,8 +538,8 @@ export function createCosmicVFXSystem(scene, meta) {
       outerBeamMat.uniforms.uPower.value = beamPower;
 
       const radialPulse = 0.88 + 0.18 * Math.sin(elapsed * 45.0);
-      coreBeamMesh.scale.set(1.0, beamPower * radialPulse, beamPower * radialPulse);
-      outerBeamMesh.scale.set(1.0, beamPower * (1.05 + 0.15 * Math.cos(elapsed * 32.0)), beamPower * 1.08);
+      coreBeamMesh.scale.set(lenScale, beamPower * radialPulse, beamPower * radialPulse);
+      outerBeamMesh.scale.set(lenScale, beamPower * (1.05 + 0.15 * Math.cos(elapsed * 32.0)), beamPower * 1.08);
 
       shockRings.forEach((rMesh, idx) => {
         rMesh.visible = true;
